@@ -3,30 +3,49 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}LakbaySearch{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <title>{% block title %}PixarSearch{% endblock %}</title>
+    <meta name="description" content="PixarSearch - a TF-IDF search engine over the Pixar feature film catalog.">
     <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
 </head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-dark bg-primary mb-4">
-        <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ url_for('home') }}">LakbaySearch</a>
-            <div class="navbar-nav ms-auto">
-                <a class="nav-link" href="{{ url_for('home') }}">Home</a>
-                <a class="nav-link" href="{{ url_for('analytics') }}">Analytics</a>
-            </div>
-        </div>
-    </nav>
+<body class="{% block body_class %}{% endblock %}">
+    <a class="skip-link" href="#main">Skip to content</a>
 
-    <main class="container mb-5">
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="brand" href="{{ url_for('home') }}">
+                <span class="brand__mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                         stroke-linecap="round">
+                        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+                        <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+                    </svg>
+                </span>
+                <span class="brand__name">Pixar<span class="brand__name-accent">Search</span></span>
+            </a>
+
+            {% block header_search %}{% endblock %}
+
+            <nav class="site-nav" aria-label="Main">
+                <a class="site-nav__link" href="{{ url_for('home') }}">Home</a>
+                <a class="site-nav__link" href="{{ url_for('analytics') }}">Analytics</a>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main" class="site-main {% block main_class %}{% endblock %}">
         {% block content %}{% endblock %}
     </main>
 
-    <footer class="text-center text-muted py-3 border-top">
-        <small>LakbaySearch &mdash; Philippine Tourism Web Search and Information Retrieval System</small>
+    <footer class="site-footer">
+        <p>
+            <strong>PixarSearch</strong> &mdash; a Pixar film search and information
+            retrieval system built on TF-IDF and cosine similarity.
+        </p>
+        <p class="site-footer__note">
+            An educational project. Film text is sourced from
+            <a href="https://www.pixar.com" rel="noopener" target="_blank">pixar.com</a>
+            and is not affiliated with or endorsed by Pixar Animation Studios.
+        </p>
     </footer>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>

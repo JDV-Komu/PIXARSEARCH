@@ -1,5 +1,5 @@
 """
-LakbaySearch search engine: query processing, cosine-similarity ranking,
+PixarSearch search engine: query processing, cosine-similarity ranking,
 and snippet generation.
 
 This module does not build the TF-IDF index itself. It operates on an
@@ -21,19 +21,21 @@ SNIPPET_TARGET_LENGTH = 200
 SNIPPET_HALF_WINDOW = 100
 
 
-def search(query, documents, vectorizer, tfidf_matrix, top_n=DEFAULT_TOP_N, category=None, source=None):
+def search(query, documents, vectorizer, tfidf_matrix, top_n=DEFAULT_TOP_N, genre=None, source=None):
     """
     Run a search query against an already-built TF-IDF index.
 
     Args:
         query: raw user search string.
-        documents: list of document dicts, in the same order as the rows
+        documents: list of film dicts, in the same order as the rows
             of tfidf_matrix (as returned by indexer.build_index()).
         vectorizer: the FITTED TfidfVectorizer from indexer.build_index().
         tfidf_matrix: the document-term matrix from indexer.build_index().
         top_n: maximum number of results to return.
-        category: optional exact-match filter, e.g. "Beaches".
-        source: optional exact-match filter, e.g. "en.wikipedia.org".
+        genre: optional filter, e.g. "Musical". A film matches when the
+            genre appears anywhere in its genre list, since every film
+            carries several genres at once.
+        source: optional exact-match filter, e.g. "pixar.com".
 
     Returns:
         A list of result dicts (highest relevance first), or an empty
@@ -64,7 +66,7 @@ def search(query, documents, vectorizer, tfidf_matrix, top_n=DEFAULT_TOP_N, cate
             # Zero similarity means the query and document share no
             # indexed terms at all -- not a relevant result.
             continue
-        if category and doc.get("category") != category:
+        if genre and genre not in (doc.get("genre") or []):
             continue
         if source and doc.get("source") != source:
             continue
@@ -80,7 +82,12 @@ def search(query, documents, vectorizer, tfidf_matrix, top_n=DEFAULT_TOP_N, cate
             "title": doc.get("title", ""),
             "url": doc.get("url", ""),
             "source": doc.get("source", ""),
-            "category": doc.get("category", ""),
+            # Film metadata carried straight through to the results page,
+            # so a result can be identified at a glance without opening it.
+            "genre": doc.get("genre") or [],
+            "director": doc.get("director") or [],
+            "year": doc.get("year"),
+            "runtime": doc.get("runtime"),
             "score": float(score),  # raw cosine similarity, 0-1
             # UI-friendly percentage. This reflects how closely the query
             # matches this document relative to the others, NOT an
@@ -164,11 +171,11 @@ def _snap_end_to_word_boundary(content, end, lookback=15):
 # ---------------------------------------------------------------------------
 
 DEMO_QUERIES = [
-    "best beaches near Manila",
-    "historical places in Cebu",
-    "mountains in the Philippines",
-    "nature attractions Palawan",
-    "cultural attractions in Manila",
+    "movies about talking toys",
+    "underwater adventure with fish",
+    "films directed by Pete Docter",
+    "movie about a rat who cooks",
+    "superhero family",
 ]
 
 
@@ -180,7 +187,7 @@ def _print_results(query, results, limit=3):
     for result in results[:limit]:
         print(
             f"  #{result['rank']} [{result['score']:.4f} | {result['relevance_percent']}%] "
-            f"{result['title']} ({result['category']})"
+            f"{result['title']} ({result['year']}) - {', '.join(result['genre'])}"
         )
         print(f"      {result['snippet']}")
 
@@ -194,7 +201,7 @@ if __name__ == "__main__":
         print(f"ERROR: {exc}")
         raise SystemExit(1)
 
-    print(f"Loaded index: {len(documents)} documents, {tfidf_matrix.shape[1]} terms.\n")
+    print(f"Loaded index: {len(documents)} films, {tfidf_matrix.shape[1]} terms.\n")
     print("=" * 60)
     print("DEMO SEARCH QUERIES")
     print("=" * 60)

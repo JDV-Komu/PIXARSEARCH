@@ -23,9 +23,9 @@ app = Flask(__name__)
 DEFAULT_RESULT_LIMIT = 10
 
 # Build the TF-IDF index once when the app starts, using indexer.build_index()
-# and search_engine.search(). The corpus is small (a few dozen documents),
+# and search_engine.search(). The corpus is small (a few dozen films),
 # so rebuilding it on every restart is fine and keeps the app simple --
-# there is no separate index file to keep in sync with data/documents.json.
+# there is no separate index file to keep in sync with the JSON corpus.
 try:
     DOCUMENTS, VECTORIZER, TFIDF_MATRIX = build_index()
     INDEX_ERROR = None
@@ -33,7 +33,10 @@ except DocumentIndexError as exc:
     DOCUMENTS, VECTORIZER, TFIDF_MATRIX = [], None, None
     INDEX_ERROR = str(exc)
 
-CATEGORIES = sorted({doc.get("category", "") for doc in DOCUMENTS if doc.get("category")})
+# Every film carries several genres, so the dropdown is built from the
+# flattened set of genres across the whole corpus rather than from one
+# field per document.
+GENRES = sorted({genre for doc in DOCUMENTS for genre in (doc.get("genre") or []) if genre})
 SOURCES = sorted({doc.get("source", "") for doc in DOCUMENTS if doc.get("source")})
 
 # Create data/analytics.db and the search_logs table if they don't exist yet,
@@ -60,9 +63,27 @@ def highlight_snippet(snippet, terms):
     return Markup(pattern.sub(r"<mark>\1</mark>", escaped))
 
 
+# Shown as clickable chips on the homepage. Deliberately a mix of exact
+# titles and descriptive phrases, so the examples demonstrate that the
+# engine matches article text and metadata, not just film titles.
+EXAMPLE_QUERIES = [
+    "Toy Story",
+    "movie about a rat who cooks",
+    "underwater adventure",
+    "Pete Docter",
+    "Day of the Dead music",
+    "robot love story",
+]
+
+
 @app.route("/")
 def home():
-    return render_template("index.html")
+    return render_template(
+        "index.html",
+        examples=EXAMPLE_QUERIES,
+        film_count=len(DOCUMENTS),
+        index_error=INDEX_ERROR,
+    )
 
 
 @app.route("/search", endpoint="search")
@@ -73,7 +94,7 @@ def search_view():
         # homepage, which shows a short validation message.
         return redirect(url_for("home", error="empty_query"))
 
-    category = request.args.get("category") or None
+    genre = request.args.get("genre") or None
     source = request.args.get("source") or None
 
     if INDEX_ERROR:
@@ -84,9 +105,9 @@ def search_view():
             result_count=0,
             elapsed_ms=None,
             query_terms=[],
-            categories=CATEGORIES,
+            genres=GENRES,
             sources=SOURCES,
-            selected_category=category,
+            selected_genre=genre,
             selected_source=source,
             index_error=INDEX_ERROR,
         )
@@ -98,7 +119,7 @@ def search_view():
         VECTORIZER,
         TFIDF_MATRIX,
         top_n=DEFAULT_RESULT_LIMIT,
-        category=category,
+        genre=genre,
         source=source,
     )
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 1)
@@ -124,9 +145,9 @@ def search_view():
         result_count=len(results),
         elapsed_ms=elapsed_ms,
         query_terms=query_terms,
-        categories=CATEGORIES,
+        genres=GENRES,
         sources=SOURCES,
-        selected_category=category,
+        selected_genre=genre,
         selected_source=source,
         index_error=None,
     )

@@ -1,77 +1,150 @@
 {% extends "base.html" %}
-{% block title %}Results for "{{ query }}" - LakbaySearch{% endblock %}
-{% block content %}
-<h2 class="mb-1">Search results for: <span class="text-primary">"{{ query }}"</span></h2>
+{% block title %}{{ query }} &mdash; PixarSearch{% endblock %}
+{% block body_class %}page-results{% endblock %}
 
+{% block header_search %}
+<form class="searchbar searchbar--compact" action="{{ url_for('search') }}" method="get" role="search">
+    <label class="visually-hidden" for="header-q">Search Pixar films</label>
+    <span class="searchbar__icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="6.5"></circle>
+            <line x1="15.5" y1="15.5" x2="21" y2="21"></line>
+        </svg>
+    </span>
+    <input id="header-q" class="searchbar__input" type="search" name="q"
+           value="{{ query }}" autocomplete="off" required>
+    {# Keep any active filters when the query is edited from the header. #}
+    {% if selected_genre %}<input type="hidden" name="genre" value="{{ selected_genre }}">{% endif %}
+    {% if selected_source %}<input type="hidden" name="source" value="{{ selected_source }}">{% endif %}
+    <button class="searchbar__button" type="submit">Search</button>
+</form>
+{% endblock %}
+
+{% block content %}
 {% if index_error %}
-<div class="alert alert-danger mt-3">
+<p class="alert alert--danger" role="alert">
     <strong>Search is temporarily unavailable.</strong> {{ index_error }}
-</div>
+</p>
 {% else %}
 
-<p class="text-muted mb-4">
-    {{ result_count }} result{{ '' if result_count == 1 else 's' }}
-    {% if elapsed_ms is not none %}&mdash; searched in {{ elapsed_ms }} ms{% endif %}
-</p>
+<div class="results-head">
+    <h1 class="results-head__title">
+        Results for <span class="results-head__query">&ldquo;{{ query }}&rdquo;</span>
+    </h1>
+    <p class="results-head__meta">
+        <strong>{{ result_count }}</strong> film{{ '' if result_count == 1 else 's' }}
+        {% if elapsed_ms is not none %}found in {{ elapsed_ms }} ms{% endif %}
+        {% if selected_genre or selected_source %}
+        <span class="results-head__filtered">
+            &middot; filtered by
+            {% if selected_genre %}<strong>{{ selected_genre }}</strong>{% endif %}
+            {% if selected_genre and selected_source %} and {% endif %}
+            {% if selected_source %}<strong>{{ selected_source }}</strong>{% endif %}
+        </span>
+        {% endif %}
+    </p>
+</div>
 
-<form method="get" action="{{ url_for('search') }}" class="row row-cols-auto g-2 align-items-end mb-4">
+<form class="filters" method="get" action="{{ url_for('search') }}">
     <input type="hidden" name="q" value="{{ query }}">
-    <div class="col">
-        <label class="form-label mb-0" for="category">Category</label>
-        <select class="form-select" id="category" name="category">
-            <option value="">All categories</option>
-            {% for c in categories %}
-            <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c }}</option>
+
+    <div class="filters__field">
+        <label class="filters__label" for="genre">Genre</label>
+        <select class="filters__select" id="genre" name="genre">
+            <option value="">All genres</option>
+            {% for g in genres %}
+            <option value="{{ g }}" {% if g == selected_genre %}selected{% endif %}>{{ g }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="col">
-        <label class="form-label mb-0" for="source">Source</label>
-        <select class="form-select" id="source" name="source">
+
+    <div class="filters__field">
+        <label class="filters__label" for="source">Source</label>
+        <select class="filters__select" id="source" name="source">
             <option value="">All sources</option>
             {% for s in sources %}
             <option value="{{ s }}" {% if s == selected_source %}selected{% endif %}>{{ s }}</option>
             {% endfor %}
         </select>
     </div>
-    <div class="col">
-        <button type="submit" class="btn btn-outline-primary">Apply Filters</button>
-    </div>
+
+    <button class="button button--primary" type="submit">Apply filters</button>
+    {% if selected_genre or selected_source %}
+    <a class="button button--ghost" href="{{ url_for('search', q=query) }}">Clear</a>
+    {% endif %}
 </form>
 
 {% if results %}
+<ol class="results" start="1">
     {% for result in results %}
-    <div class="card mb-3 shadow-sm">
-        <div class="card-body">
-            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
-                <h5 class="card-title mb-1">
-                    <span class="text-muted">#{{ result.rank }}</span>
+    <li class="result">
+        <div class="result__head">
+            <span class="result__rank">{{ result.rank }}</span>
+            <div class="result__headings">
+                <h2 class="result__title">
                     <a href="{{ result.url }}" target="_blank" rel="noopener">{{ result.title }}</a>
-                </h5>
-                <span class="badge bg-primary">{{ result.relevance_percent }}% match</span>
+                </h2>
+                <p class="result__facts">
+                    {% if result.year %}<span>{{ result.year }}</span>{% endif %}
+                    {% if result.runtime %}<span>{{ result.runtime }} min</span>{% endif %}
+                    {% if result.director %}<span>Dir. {{ result.director | join(', ') }}</span>{% endif %}
+                </p>
             </div>
-            <div class="mb-2">
-                <span class="badge bg-secondary">{{ result.category }}</span>
-                <span class="text-muted small">{{ result.source }}</span>
+            <div class="relevance" title="Cosine similarity between your query and this film">
+                <span class="relevance__value">{{ result.relevance_percent }}%</span>
+                <span class="relevance__bar" aria-hidden="true">
+                    {# Scaled against the top result so the bars stay readable:
+                       raw cosine scores on a small corpus are all low numbers. #}
+                    <span class="relevance__fill"
+                          style="width: {{ (result.score / results[0].score * 100) | round(1) }}%"></span>
+                </span>
+                <span class="relevance__label">match</span>
             </div>
-            <p class="card-text">{{ result.snippet | highlight(query_terms) }}</p>
-            <a href="{{ result.url }}" class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener">
-                Visit Page
+        </div>
+
+        <p class="result__snippet">{{ result.snippet | highlight(query_terms) }}</p>
+
+        <div class="result__footer">
+            <div class="chips">
+                {% for g in result.genre %}
+                <a class="chip chip--genre {% if g == selected_genre %}chip--active{% endif %}"
+                   href="{{ url_for('search', q=query, genre=g, source=selected_source) }}">{{ g }}</a>
+                {% endfor %}
+            </div>
+            <a class="result__link" href="{{ result.url }}" target="_blank" rel="noopener">
+                {{ result.source }} &rarr;
             </a>
         </div>
-    </div>
+    </li>
     {% endfor %}
+</ol>
 
-    <p class="text-muted mt-4">
-        <small>
-            The match percentage reflects how closely a page's content matches your search
-            terms. It is a relative ranking signal, not a guarantee of accuracy.
-        </small>
-    </p>
+<p class="disclaimer">
+    The match percentage is the cosine similarity between your query and a film's
+    indexed text, expressed as a percentage. It measures shared vocabulary &mdash;
+    it is a relative ranking signal, not a probability that the result is correct.
+</p>
 {% else %}
-    <div class="alert alert-warning">
-        No relevant results were found. Try using different or broader keywords.
+<div class="empty-state">
+    <h2 class="empty-state__title">No films matched &ldquo;{{ query }}&rdquo;</h2>
+    <p>
+        {% if selected_genre or selected_source %}
+        No film matched both your search terms and the active filters.
+        Try <a href="{{ url_for('search', q=query) }}">clearing the filters</a>,
+        or search for something broader.
+        {% else %}
+        Nothing in the {{ genres | length }}-genre Pixar catalog shares vocabulary
+        with that query. Try different or broader keywords &mdash; a character name,
+        a genre, a director, or a release year.
+        {% endif %}
+    </p>
+    <div class="chips chips--examples">
+        <span class="chips__label">Try:</span>
+        <a class="chip" href="{{ url_for('search', q='Toy Story') }}">Toy Story</a>
+        <a class="chip" href="{{ url_for('search', q='monsters') }}">monsters</a>
+        <a class="chip" href="{{ url_for('search', q='Brad Bird') }}">Brad Bird</a>
     </div>
+</div>
 {% endif %}
 
 {% endif %}

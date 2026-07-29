@@ -1,7 +1,7 @@
 """
-TF-IDF indexing for LakbaySearch.
+TF-IDF indexing for PixarSearch.
 
-Loads the crawled document corpus (data/documents.json) and builds a
+Loads the crawled film corpus (data/pixar_documents.json) and builds a
 TF-IDF matrix over it using scikit-learn. The fitted TfidfVectorizer
 returned here must be reused (via .transform(), never .fit_transform())
 when a search query is vectorized in search_engine.py -- fitting a
@@ -19,7 +19,9 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from preprocessing import preprocess_text
 
-DOCUMENTS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "documents.json")
+DOCUMENTS_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "data", "pixar_documents.json"
+)
 
 
 class DocumentIndexError(Exception):
@@ -45,24 +47,49 @@ def load_documents(path=DOCUMENTS_PATH):
     return documents
 
 
+def as_text(value):
+    """
+    Flatten one document field into a plain string for indexing.
+
+    Film metadata is not all the same shape: `genre` and `director` are
+    lists, `year` and `runtime` are numbers, and `title` is a string.
+    This turns any of them into space-separated text so they can all be
+    fed through the same preprocessing pipeline.
+    """
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple)):
+        return " ".join(as_text(item) for item in value)
+    return str(value)
+
+
 def build_searchable_text(doc):
     """
-    Combine a document's fields into one string for indexing.
+    Combine a film's fields into one string for indexing.
 
-    The title is included twice so it carries slightly more weight in
-    the resulting TF-IDF vector than the heading or content alone:
-    title + title + heading + content.
+    The title and the metadata (genre, director, release year) are each
+    included twice. The content field is thousands of characters long,
+    so a genre or director name mentioned only once would otherwise be
+    diluted almost to nothing by term frequency. Repeating the short
+    fields keeps searches like "musical" or "Pete Docter" working
+    without needing a separate metadata index:
+
+        title + title + metadata + metadata + content
     """
-    title = doc.get("title", "")
-    heading = doc.get("heading", "")
-    content = doc.get("content", "")
-    combined = f"{title} {title} {heading} {content}"
+    title = as_text(doc.get("title"))
+    metadata = " ".join([
+        as_text(doc.get("genre")),
+        as_text(doc.get("director")),
+        as_text(doc.get("year")),
+    ])
+    content = as_text(doc.get("content"))
+    combined = f"{title} {title} {metadata} {metadata} {content}"
     return preprocess_text(combined)
 
 
 def build_index(path=DOCUMENTS_PATH):
     """
-    Load the document corpus and build a TF-IDF index over it.
+    Load the film corpus and build a TF-IDF index over it.
 
     Returns:
         documents (list[dict]): the documents actually indexed, in the
@@ -103,7 +130,7 @@ if __name__ == "__main__":
 
     vocabulary = vectorizer.get_feature_names_out()
 
-    print(f"Indexed documents:   {len(documents)}")
+    print(f"Indexed films:       {len(documents)}")
     print(f"TF-IDF matrix shape: {tfidf_matrix.shape[0]} documents x {tfidf_matrix.shape[1]} terms")
     print(f"Vocabulary size:     {len(vocabulary)}")
     print(f"Sample vocabulary terms: {list(vocabulary[:15])}")

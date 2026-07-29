@@ -1,5 +1,5 @@
 """
-Search analytics persistence for LakbaySearch, backed by SQLite.
+Search analytics persistence for PixarSearch, backed by SQLite.
 
 This module only records and reports on searches -- it has no idea how
 search or ranking works. app.py calls log_search() after search_engine.py
@@ -89,9 +89,10 @@ def get_average_search_time(path=DB_PATH):
 def get_most_searched_queries(limit=10, path=DB_PATH):
     """
     Most frequently searched queries, grouped case-insensitively (and
-    ignoring leading/trailing spaces) so "Palawan", "palawan", and
-    "PALAWAN" count as the same search. MIN(query) picks one example of
-    how it was actually typed, just to display something readable.
+    ignoring leading/trailing spaces) so "Ratatouille", "ratatouille",
+    and "RATATOUILLE" count as the same search. MIN(query) picks one
+    example of how it was actually typed, just to display something
+    readable.
     """
     with contextlib.closing(_connect(path)) as conn:
         rows = conn.execute(
@@ -108,7 +109,7 @@ def get_most_searched_queries(limit=10, path=DB_PATH):
 
 
 def get_most_frequent_top_results(limit=10, path=DB_PATH):
-    """Documents that most often appeared as the #1 result. Empty/NULL top results are excluded."""
+    """Films that most often appeared as the #1 result. Empty/NULL top results are excluded."""
     with contextlib.closing(_connect(path)) as conn:
         rows = conn.execute(
             """

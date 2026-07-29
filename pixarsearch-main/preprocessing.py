@@ -1,5 +1,5 @@
 """
-Shared text preprocessing for LakbaySearch.
+Shared text preprocessing for PixarSearch.
 
 The same preprocess_text() function is used on documents when building
 the TF-IDF index (indexer.py) and on the user's query before it is
@@ -33,9 +33,12 @@ STOPWORDS = frozenset([
 
 # Anything that is not a letter, digit, or whitespace is treated as a
 # separator and replaced with a space. This strips punctuation while
-# keeping the parts of hyphenated/comma-separated place names as
-# separate, still-searchable words (e.g. "Ati-Atihan" -> "ati atihan",
-# "El Nido, Palawan" -> "el nido palawan").
+# keeping the parts of hyphenated/comma-separated film titles as
+# separate, still-searchable words (e.g. "WALL-E" -> "wall e",
+# "Monsters, Inc." -> "monsters inc").
+#
+# Digits are deliberately kept, so release years and numbered sequels
+# stay searchable ("Toy Story 3" -> "toy story 3", "2003" -> "2003").
 _APOSTROPHE_RE = re.compile(r"[’']")
 _NON_ALPHANUMERIC_RE = re.compile(r"[^a-z0-9\s]")
 _WHITESPACE_RE = re.compile(r"\s+")
@@ -46,11 +49,11 @@ def to_lowercase(text):
 
 
 def remove_punctuation(text):
-    # Drop apostrophes outright (e.g. "Bohol's" -> "bohols") instead of
-    # turning them into spaces, so contractions/possessives don't leave
-    # a stray one-letter word behind. Every other punctuation character
-    # becomes a space so hyphenated/comma-separated names still split
-    # into separate, searchable words.
+    # Drop apostrophes outright (e.g. "A Bug's Life" -> "a bugs life")
+    # instead of turning them into spaces, so contractions/possessives
+    # don't leave a stray one-letter word behind. Every other punctuation
+    # character becomes a space so hyphenated/comma-separated titles
+    # still split into separate, searchable words.
     text = _APOSTROPHE_RE.sub("", text)
     return _NON_ALPHANUMERIC_RE.sub(" ", text)
 
@@ -90,6 +93,6 @@ def preprocess_text(text):
 
 
 if __name__ == "__main__":
-    sample = "The Chocolate Hills, Bohol's most famous natural attraction, are found here!"
+    sample = "A Bug's Life is one of Pixar's earliest films, and it was released in 1998!"
     print("Original: ", sample)
     print("Processed:", preprocess_text(sample))
