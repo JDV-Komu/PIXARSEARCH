@@ -4,5 +4,5 @@
 // is kept minimal on purpose rather than adding JS for its own sake.
 
 document.addEventListener("DOMContentLoaded", function () {
-    console.log("LakbaySearch loaded.");
+    console.log("PixarSearch loaded.");
 });
