@@ -300,8 +300,10 @@ for a student to read, run, and explain during a project defense.
 - Zero-result handling with a friendly message and suggested searches
 - Empty-query handling (redirects back to the homepage instead of
   crashing)
-- Responsive, light/dark interface written in plain CSS — no framework,
-  no CDN, and **no JavaScript at all**
+- Responsive, light/dark interface written in plain CSS — no framework
+  and no CDN
+- **No functional dependency on JavaScript** — every feature works with
+  scripting disabled
 
 ## 4. Technology Stack
 
@@ -316,11 +318,16 @@ Confirmed against `requirements.txt` and the actual imports in the code:
 - **JSON** (Python's built-in `json` module) — film corpus storage
 - **HTML5 / CSS3** — hand-written, self-contained stylesheet
 
-No CSS framework, no ORM, no charting library, no JavaScript whatsoever,
+No CSS framework, no ORM, no charting library, no JavaScript framework,
 and no external search/AI service is used anywhere in the project. Every
 interactive element — the search box, the genre and source filters, the
 genre chips, pagination-free navigation — is a plain HTML form or link
 handled by Flask on the server.
+
+`static/js/script.js` is loaded by `base.html`, but it is deliberately
+minimal: no feature of the site depends on it, and every page behaves
+identically with JavaScript disabled. It exists as the place to add
+client-side enhancements later, not because anything currently needs it.
 
 ## 5. Project Structure
 
@@ -348,7 +355,8 @@ pixarsearch/
 │   └── analytics.html        # Analytics dashboard
 │
 └── static/
-    └── css/style.css         # The entire interface. No JS directory exists.
+    ├── css/style.css         # The entire interface, hand-written
+    └── js/script.js          # Minimal; no feature depends on it
 ```
 
 ## 6. System Architecture

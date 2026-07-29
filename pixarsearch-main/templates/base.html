@@ -47,5 +47,10 @@
             and is not affiliated with or endorsed by Pixar Animation Studios.
         </p>
     </footer>
+
+    {# Loaded last, after the markup it would act on. Nothing on the site
+       depends on it -- search, filtering and navigation are plain forms
+       handled by Flask, so every page still works with JS disabled. #}
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
 </body>
 </html>
